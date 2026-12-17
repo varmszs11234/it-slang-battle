@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IT-Slang Battle: Speak Like a Dev</title>
+<meta name="claude:search" content="An English-language game about developer slang with Ukrainian slang words as cards: matching rounds, a typing round, a two-team battle, custom and printable cards. Looks like a code editor window.">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#1c2333;--acc:#0067b8;--hi:#ffe08a;--ok:#c2ecd0;--no:#ffcbc6;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1e1e2a;--card:#2a2b3a;--ink:#e6e8f2;--acc:#6cc4ff;--hi:#e5b94a;--ok:#215c3a;--no:#76303a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#1e1e2a;--card:#2a2b3a;--ink:#e6e8f2;--acc:#6cc4ff;--hi:#e5b94a;--ok:#215c3a;--no:#76303a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Onest,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 14px}
+h1,h2,.mono{font-family:'JetBrains Mono',monospace}
+h1{font-size:24px}h2{font-size:18px}
+button,input,textarea{font:inherit;color:inherit;background:var(--card);border:2px solid var(--acc);border-radius:8px;padding:10px 12px}
+button{cursor:pointer}button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--hi)}
+textarea,input{width:100%}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.col{display:grid;gap:8px;align-content:start}
+.col button{text-align:left;min-height:56px;overflow-wrap:anywhere}
+button.sel{background:var(--hi);color:#1c2333}button.ok{background:var(--ok)}button.no{background:var(--no)}
+.teams{display:flex;gap:8px}.teams div{flex:1;padding:8px 12px;background:var(--card);border-radius:8px;border:2px solid transparent}
+.teams .on{border-color:var(--hi);font-weight:600}
+.print{display:grid;grid-template-columns:1fr 1fr 1fr}
+.print div{border:1px dashed;padding:14px 8px;min-height:80px;break-inside:avoid}
+@media print{.act,h1{display:none}}
+main{margin-top:20px;margin-bottom:20px;background:var(--card);border-radius:16px;padding:0 18px 22px;border:1px solid var(--acc)}
+main::before{content:"● ● ●   slang_battle.js";white-space:pre;display:block;margin:0 -18px 18px;padding:10px 18px;border-bottom:1px solid var(--acc);color:var(--acc);font:700 13px 'JetBrains Mono',monospace}
+button,.teams div{background:var(--bg)}
+#m{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+#m button{padding:18px 14px;font-weight:600}
+.col button{border-radius:999px;padding:10px 18px}
+@media(max-width:680px){main{margin:10px}}
+@media print{main{border:0}main::before{display:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const base=`баг;bug;a mistake in a program
+фіча;feature;a new thing the program can do
+деплой;deploy;put the app on a server
+прод;production;the live version real users see
+коміт;commit;a saved set of code changes
+мердж;merge;combine code branches
+костиль;workaround;a quick, ugly temporary fix
+легасі;legacy code;old code you inherited
+гумова качка;rubber duck;a listener you explain your code to
+спагеті-код;spaghetti code;very tangled code
+дейлік;daily stand-up;a short daily team meeting
+джун;junior;a beginner developer
+хардкод;hardcode;a value written directly into the code
+рефакторинг;refactoring;improving code without changing what it does
+дебаг;debug;finding and fixing errors`;
+const app=document.getElementById('app');
+const mix=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const parse=t=>t.split('\n').map(l=>l.split(';').map(s=>s.trim())).filter(c=>c.length===3&&c.every(Boolean));
+let own='';try{own=localStorage.getItem('own')||''}catch(e){}
+const all=()=>[...parse(base),...parse(own)];
+let deck,round,turn,score,teams,t0;
+const $=s=>app.querySelector(s);
+function btn(box,label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=()=>fn(b);box.append(b);return b}
+function home(){
+app.innerHTML=`<h1>IT-Slang Battle: Speak Like a Dev</h1><p>Three rounds of 5 words: match, explain, type. In a battle, a correct match keeps your turn and a mistake passes it to the other team.</p><div class="act" id="m"></div>`;
+const m=$('#m');btn(m,'⚔️ Team battle',()=>start(2));btn(m,'🧑‍💻 Solo run',()=>start(1));btn(m,'➕ Add your cards',edit);btn(m,'🖨️ Printable cards',print)}
+function edit(){
+app.innerHTML=`<h2>Your cards</h2><p>One card per line: Ukrainian slang; English; meaning</p><textarea id="t" rows="8" placeholder="апрув;approve;accept the changes"></textarea><p id="msg"></p><div class="act" id="m"></div>`;
+$('#t').value=own;
+btn($('#m'),'Save cards',()=>{own=$('#t').value;try{localStorage.setItem('own',own)}catch(e){}
+$('#msg').textContent='Cards in the game: '+all().length+'. Lines without three parts are skipped.'});btn($('#m'),'Home',home)}
+function print(){
+app.innerHTML=`<p class="act">Print and cut into separate cards.</p><div class="print">${all().map(c=>c.map(x=>`<div>${esc(x)}</div>`).join('')).join('')}</div><div class="act" id="m"></div>`;btn($('#m'),'Print',()=>window.print());btn($('#m'),'Home',home)}
+function start(n){teams=n;deck=mix(all()).slice(0,15);round=0;turn=0;score=[0,0];t0=Date.now();play()}
+function head(title){
+app.innerHTML=`<div class="teams">${score.slice(0,teams).map((s,k)=>`<div class="${k===turn?'on':''}">${teams>1?['Team Frontend','Team Backend'][k]:'Your score'}: ${s}</div>`).join('')}</div><h2>${title}</h2><div id="box"></div>`}
+const pass=()=>{turn=(turn+1)%teams};
+function play(){round<2?match():write(0)}
+function match(){
+const set=deck.slice(round*5,round*5+5),a=round,titles=['Round 1: slang → English','Round 2: English → meaning'];
+let sel=null,left=5;const missed=new Set();
+head(titles[round]);$('#box').className='grid';$('#box').innerHTML='<div class="col" id="l"></div><div class="col" id="r"></div>';
+const refresh=()=>{app.querySelectorAll('.teams div').forEach((d,k)=>{d.className=k===turn?'on':'';d.textContent=d.textContent.replace(/\d+$/,score[k])})};
+mix(set).forEach(c=>btn($('#l'),c[a],b=>{if(sel)sel.b.className='';sel={c,b};b.className='sel'}));
+mix(set).forEach(c=>btn($('#r'),c[a+1],b=>{
+app.querySelectorAll('#r .no').forEach(x=>x.className='');
+if(!sel)return;
+if(sel.c===c){b.className=sel.b.className='ok';b.disabled=sel.b.disabled=true;
+if(teams>1||!missed.has(c))score[turn]++;sel=null;
+if(!--left){const g=btn(app,'Next round',()=>{round++;play()});g.style.marginTop='14px'}}
+else{b.className='no';sel.b.className='';missed.add(sel.c);sel=null;pass()}
+refresh()}))}
+function write(i){
+if(i===5)return finish();
+const [ua,en,mean]=deck[10+i];
+head('Round 3: type it in English');
+$('#box').innerHTML=`<p><b>${esc(ua)}</b>: ${esc(mean)}</p><p class="mono">First letter: ${esc(en[0])}, length: ${en.length}</p><input id="in" aria-label="English word" autocomplete="off" autocapitalize="off"><p id="fb" aria-live="polite"></p><div class="act" id="m"></div>`;
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9а-яіїєґ]/g,'');
+const check=btn($('#m'),'Check',()=>{
+const ok=norm($('#in').value)===norm(en);if(ok)score[turn]++;
+check.disabled=$('#in').disabled=true;
+$('#fb').textContent=(ok?'Correct: ':'Not quite, it is ')+en;
+btn($('#m'),'Next',()=>{pass();write(i+1)}).focus()});
+$('#in').onkeydown=e=>{if(e.key==='Enter'&&!check.disabled)check.click()};$('#in').focus()}
+function finish(){
+const sec=Math.round((Date.now()-t0)/1000),[x,y]=score;
+const res=teams>1?(x===y?'It’s a draw!':'Winner: Team '+(x>y?'Frontend':'Backend')+'!'):`Your score: ${x} of ${deck.length}`;
+app.innerHTML=`<h1>${res}</h1><p>${teams>1?`Frontend ${x}, Backend ${y}. `:''}Time: ${Math.floor(sec/60)} min ${sec%60} s.</p><div class="act" id="m"></div>`;
+btn($('#m'),'Play again',()=>start(teams));btn($('#m'),'Home',home)}
+home();
+</script>
+</body>
+</html>
